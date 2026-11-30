@@ -8,7 +8,7 @@ function part_2(ids)
 end
 
 function solve(input)
-    ids = sort(readdlm(input, Int8); dims=1)
+    ids = sort(readdlm(input, Int32); dims=1)
     return part_1(ids), part_2(ids)
 end
 
@@ -23,7 +23,7 @@ const sample = """
 
 function test()
     part_1_sample, part_2_sample = solve(IOBuffer(sample))
-    part_1, part_2 = solve(joinpath(@__DIR__, "day1.txt"))
+    part_1, part_2 = solve("day1.txt")
 
     @testset "part 1" begin
         @test part_1_sample == 11
