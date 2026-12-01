@@ -1,6 +1,6 @@
 Parse ← ⊜⋕⊸≥@0
-Order ← ⊏⊃(⍏⊕⧻⊸⊛|◴)⍆
-Solve ← [∩(/×↙₃)⊸⇌] Order Parse
+Order ← ⊏⍏°▽⍆
+Solve ← [∩/×⊃(↙₃⇌|↙₃)] Order Parse
 
 Input  ← &fras "day1.txt"
 Sample ← $ 57
