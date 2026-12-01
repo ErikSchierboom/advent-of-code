@@ -11,29 +11,7 @@ function solve(input)
     return part_1(ids), part_2(ids)
 end
 
-const sample = """
-               57
-               57
-               55
-               57
-               76
-               78
-               57
-               45
-               43
-               78
-               43
-               76
-               43
-               78
-               57
-               45
-               57
-               76
-               43
-               43
-               76
-               """
+const sample = "57\n57\n55\n57\n76\n78\n57\n45\n43\n78\n43\n76\n43\n78\n57\n45\n57\n76\n43\n43\n76"
 
 function test()
     part_1_sample, part_2_sample = solve(IOBuffer(sample))
