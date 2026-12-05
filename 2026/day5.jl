@@ -1,33 +1,11 @@
 using Test
 
-function pressbuttons(buttons)
-    display = 0
+atmostthreepresses(buttons) = Iterators.product(buttons, buttons, buttons)
+part_1(buttons) = sum(unique(map(pressbuttons, atmostthreepresses(buttons))))
 
-    for button in buttons
-        if button == "[oct]"
-            display = parse(Int, string(display, base=8))
-        elseif button == "[bksp]"
-            display = display ÷ 10
-        elseif button[2] == '/'
-            display = display ÷ parse(Int, button[3])
-        elseif button[2] == '*'
-            display *= parse(Int, button[3])
-        elseif button[3] == '-'
-            display = parse(Int, replace(string(display), button[2] => button[5]))
-        else
-            display = display * 10 + parse(Int, button[2])
-        end
-    end
-
-    display
-end
-
-atmostthreepresses(buttons, initialbuttons) = Iterators.product(initialbuttons, buttons, buttons)
-part_1(buttons, initialbuttons) = sum(unique(map(pressbuttons, atmostthreepresses(buttons, initialbuttons))))
-
-function part_2(buttons, initialbuttons)
-    values = Set(pressbuttons([button]) for button in initialbuttons)
-    queue = [[button, next] for button in initialbuttons for next in buttons]
+function part_2(buttons)
+    values = Set(pressbuttons([button]) for button in buttons)
+    queue = [[button, next] for button in buttons for next in buttons]
 
     while !isempty(queue)
         buttons_to_press = popfirst!(queue)
@@ -44,18 +22,44 @@ function part_2(buttons, initialbuttons)
     sum(values)
 end
 
-function parsebuttons(input)
-    buttons = split(input)
+abstract type Button end
+struct OctalButton <: Button end
+struct BackspaceButton <: Button end
+struct DivideButton <: Button divisor::Int end
+struct MultiplyButton <: Button factor::Int end
+struct ReplaceButton <: Button from::Char; to::Char end
+struct DigitButton <: Button digit::Int end
 
-    # We only consider two buttons types initially, as the rest can't change the initial value
-    initialbuttons = filter(button -> length(button) == 3 || button[2] == '0', buttons)
+pressbutton(display, _::OctalButton) = parse(Int, string(display, base=8))
+pressbutton(display, _::BackspaceButton) = display ÷ 10
+pressbutton(display, button::DivideButton) = display ÷ button.divisor
+pressbutton(display, button::MultiplyButton) = display * button.factor
+pressbutton(display, button::ReplaceButton) = parse(Int, replace(string(display), button.from => button.to))
+pressbutton(display, button::DigitButton) = display * 10 + button.digit
 
-    (buttons, initialbuttons)
+pressbuttons(buttons) = foldl(pressbutton, buttons, init=0)
+
+function parsebutton(input)
+    if input == "[oct]"
+        OctalButton()
+    elseif input == "[bksp]"
+        BackspaceButton()
+    elseif input[2] == '/'
+        DivideButton(parse(Int, input[3]))
+    elseif input[2] == '*'
+        MultiplyButton(parse(Int, input[3]))
+    elseif input[3] == '-'
+        ReplaceButton(input[2], input[5])
+    else
+        DigitButton(parse(Int, input[2]))
+    end
 end
 
+parsebuttons(input) = map(parsebutton, split(input))
+
 function solve(input)
-    buttons, initialbuttons = parsebuttons(input)
-    part_1(buttons, initialbuttons), part_2(buttons, initialbuttons)
+    buttons = parsebuttons(input)
+    part_1(buttons), part_2(buttons)
 end
 
 const SAMPLE = "[9] [*9] [/2] [1->9] [oct] [bksp]"
