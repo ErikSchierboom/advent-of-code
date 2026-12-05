@@ -1,9 +1,9 @@
 using Test
 
-atmostthreepresses(buttons) = Iterators.product(buttons, buttons, buttons)
-part_1(buttons) = sum(unique(map(pressbuttons, atmostthreepresses(buttons))))
+part_1(buttons) = sumofnumbers((_, buttons_to_press) -> length(buttons_to_press) > 3, buttons)
+part_2(buttons) = sumofnumbers((value, _) -> value > 9999, buttons)
 
-function part_2(buttons)
+function sumofnumbers(stop, buttons)
     values = Set(pressbuttons([button]) for button in buttons)
     queue = [[button, next] for button in buttons for next in buttons]
 
@@ -11,7 +11,7 @@ function part_2(buttons)
         buttons_to_press = popfirst!(queue)
         value = pressbuttons(buttons_to_press)
 
-        if value in values || value > 9999
+        if value in values || stop(value, buttons_to_press)
             continue
         end
 
@@ -30,8 +30,8 @@ struct MultiplyButton <: Button factor::Int end
 struct ReplaceButton <: Button from::Char; to::Char end
 struct DigitButton <: Button digit::Int end
 
-pressbutton(display, _::OctalButton) = parse(Int, string(display, base=8))
-pressbutton(display, _::BackspaceButton) = display ÷ 10
+pressbutton(display, ::OctalButton) = parse(Int, string(display, base=8))
+pressbutton(display, ::BackspaceButton) = display ÷ 10
 pressbutton(display, button::DivideButton) = display ÷ button.divisor
 pressbutton(display, button::MultiplyButton) = display * button.factor
 pressbutton(display, button::ReplaceButton) = parse(Int, replace(string(display), button.from => button.to))
@@ -63,8 +63,6 @@ function solve(input)
 end
 
 const SAMPLE = "[9] [*9] [/2] [1->9] [oct] [bksp]"
-
-solve(SAMPLE)
 
 function test()
     part_1_sample, part_2_sample = solve(SAMPLE)
