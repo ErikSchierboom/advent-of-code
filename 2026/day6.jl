@@ -78,7 +78,76 @@ end
 
 function solve(input)
     grid = parsegrid(input)
-    part_1(grid), part_2(grid)
+
+
+
+    # part_1(grid), part_2(grid)
+end
+
+function bla(grid)
+    for (rev, rotations) in collect(Iterators.product([true, false], 0:3))
+        check = grid
+        if rev
+            check = reverse(check, dims=1)
+        end
+        for _ in 1:rotations
+            check = rotl90(check)
+        end
+
+        # println("rev=$rev, rotations=$rotations")
+
+        idx1 = findfirst(==(1), check)
+        idx2 = findfirst(==(2), check)
+        idx3 = findfirst(==(3), check)
+
+        # The light with ID 1 goes at coordinates 47,30.
+        # The light with ID 2 goes at coordinates 29,59.
+        # The light with ID 3 goes at coordinates 56,35.
+
+        # println("idx1: $idx1")
+        # println("idx2: $idx2")
+        # println("idx3: $idx3")
+        # println("idx2[1] < idx1[1] < idx3[1]: $(idx2[1] < idx1[1] < idx3[1])")
+        # println("idx1[2] < idx3[2] < idx2[2]: $(idx1[2] < idx3[2] < idx2[2])")
+
+        # if (idx2[1] < idx1[1] < idx3[1] && idx1[2] < idx3[2] < idx2[2])
+        #     println("part2: $(findfirst(==(2026), check))")
+        # end
+
+
+        # 
+
+        if (idx2[1] < idx1[1] < idx3[1] && idx1[2] <= idx3[2] < idx2[2])
+            # println("idx1: $idx1")
+            # println("idx2: $idx2")
+            # println("idx3: $idx3")
+            # println("idx2[1] < idx1[1] < idx3[1]: $(idx2[1] < idx1[1] < idx3[1])")
+            # println("idx1[2] <= idx3[2] < idx2[2]: $(idx1[2] <= idx3[2] < idx2[2])")
+
+            # println("new idx1: $idx1")
+            # dx = 20 - idx1[2]
+            # dy = 11 - idx1[1]
+            # println("dx: $dx, dy: $dy")
+            # idx7 = findfirst(==(7), check)
+            # idx7new = (idx7[1] + dy, idx7[2] + dx)
+            # println("old idx7: $idx7")
+            # println("new idx7: $idx7new")
+            # println("part2: $(findfirst(==(7), check))")
+
+            println("new idx1: $idx1")
+            dx = 30 - idx1[2]
+            dy = 47 - idx1[1]
+            println("dx: $dx, dy: $dy")
+            idx7 = findfirst(==(2026), check)
+            idx7new = (idx7[1] + dy, idx7[2] + dx)
+            println("old 2026: $idx7")
+            println("new 2026: $idx7new")
+        end
+
+        # ID 1 at 11,20, place the light with ID 2 at 10,22, and place the light with ID 3 at 12,20,
+
+        println()
+    end
 end
 
 const SAMPLE = """
