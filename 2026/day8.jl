@@ -1,39 +1,30 @@
 using Test
 
-function part_1(context)
-    password = context.seed
-    n = 1
+function findletter(i, seed)
+    seedlength = length(seed)
 
-    while length(password) < context.password_start + context.password_length
-        password *= password[(n+n-1):-1:n]
-        n += 1
+    while i > seedlength
+        j = i - seedlength
+        n = (isqrt(8j) + 1) ÷ 2
+        k = j - n * (n - 1) ÷ 2
+        i = 2n - k
     end
 
-    password[context.password_start:(context.password_start+context.password_length-1)]
+    seed[i]
 end
 
-function part_2(context)
-    0
+function findpassword(seed, passwordstart, passwordlength)
+    join(findletter(i, seed) for i in passwordstart:(passwordstart+passwordlength-1))
 end
 
 function parsecontext(input)
-    seed, start, length = readlines(input)
-    Context(
-        split(seed, ": ")[2],
-        parse(Int, split(start, ": ")[2]),
-        parse(Int, split(length, ": ")[2])
-    )
+    seed, passwordstartstr, passwordlengthstr = map(line -> split(line, ": ")[2], readlines(input))
+    seed, parse(Int, passwordstartstr), parse(Int, passwordlengthstr)
 end
 
 function solve(input)
-    context = parsecontext(input)
-    part_1(context), part_2(context)
-end
-
-struct Context
-    seed::String
-    password_start::Int
-    password_length::Int
+    seed, passwordstart, passwordlength = parsecontext(input)
+    findpassword(seed, passwordstart, passwordlength), findpassword(seed, passwordstart + 100_000_000_000_000, passwordlength)
 end
 
 const SAMPLE = """
@@ -47,12 +38,12 @@ function test()
     part_1, part_2 = solve("day8.txt")
 
     @testset "part 1" begin
-        @test part_1_sample == "dceacbed"
-        @test part_1 == "vhmwnmfnvhmfctvh"
+        @test part_1_sample === "dceacbed"
+        @test part_1 === "vhmwnmfnvhmfctvh"
     end
 
     @testset "part 2" begin
-        @test part_2_sample === 0
-        @test part_2 == 0
+        @test part_2_sample === "edebcaac"
+        @test part_2 === "mwnctmhmwnctvhfm"
     end
 end
