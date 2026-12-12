@@ -11,10 +11,25 @@ end
 struct Room
     name::Char
     template::Matrix{Char}
-    paths::Dict{CartesianIndex,Vector{CartesianIndex}}
+    paths::Vector{Set{CartesianIndex{2}}}
 end
 
-function findexit(grid, start, exits)
+parsegrid(input) = stack(collect.(readlines(IOBuffer(input))); dims=1)
+
+function parseroom(input)
+    roomline, templatelines, diagramlines = split(input, "\n\n")
+    name = roomline[end-2]
+    template, grid = parsegrid.([templatelines, diagramlines])
+    rows, cols = size(grid)
+    exits = CartesianIndex.([(1, cols ÷ 2 + 1), (rows ÷ 2 + 1, cols), (rows, cols ÷ 2 + 1), (rows ÷ 2 + 1, 1)])
+    exitpaths = [findexitpaths(grid, exit, exits) for exit in exits]
+
+    Room(name, template, exitpaths)
+end
+
+parserooms(input) = Dict(room.name => room for room in map(parseroom, split(input, "\n\n\n")))
+
+function findexitpaths(grid, start, exits)
     neighbor_offsets = CartesianIndex.([(-1, 0), (0, 1), (1, 0), (0, -1)])
     distances = Dict{CartesianIndex,Int}(start => 0)
     visited = Set{CartesianIndex}(findall(==('#'), grid))
@@ -39,22 +54,8 @@ function findexit(grid, start, exits)
         end
     end
 
-    setdiff(union(visited, exits), start)
+    Set(offset for (exit, offset) in zip(exits, neighbor_offsets) if exit ∈ visited && exit != start)
 end
-
-parsegrid(input) = stack(collect.(readlines(IOBuffer(input))); dims=1)
-
-function parseroom(input)
-    roomline, templatelines, diagramlines = split(input, "\n\n")
-    name = roomline[end-2]
-    template, grid = parsegrid.([templatelines, diagramlines])
-    rows, cols = size(grid)
-    exits = [idx for idx in findall(==('.'), grid) if idx[1] ∈ (1, rows) || idx[2] ∈ (1, cols)]
-    a = [findexit(grid, exit, exits) for exit in exits]
-    Room(name, template, Dict(exit => findexit(grid, exit, exits) for exit in exits))
-end
-
-parserooms(input) = Dict(room.name => room for room in map(parseroom, split(input, "\n\n\n")))
 
 const SAMPLE = """
     Room "T":
