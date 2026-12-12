@@ -11,7 +11,7 @@ end
 struct Room
     name::Char
     template::Matrix{Char}
-    paths::Vector{Set{CartesianIndex{2}}}
+    paths::Vector{Dict{CartesianIndex{2},Int}}
 end
 
 parsegrid(input) = stack(collect.(readlines(IOBuffer(input))); dims=1)
@@ -54,7 +54,7 @@ function findexitpaths(grid, start, exits)
         end
     end
 
-    Set(offset for (exit, offset) in zip(exits, neighbor_offsets) if exit ∈ visited && exit != start)
+    Dict(offset => distances[exit] for (exit, offset) in zip(exits, neighbor_offsets) if exit ∈ visited && exit != start)
 end
 
 const SAMPLE = """
