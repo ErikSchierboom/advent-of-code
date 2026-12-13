@@ -47,7 +47,7 @@ function findpaths(grid, start, exits)
     queue = [start]
 
     while !isempty(queue)
-        current = pop!(queue)
+        current = popfirst!(queue)
         current ∈ visited && continue
 
         push!(visited, current)
