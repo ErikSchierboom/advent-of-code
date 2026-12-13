@@ -1,6 +1,9 @@
 using Test
 
-part_1(rooms) = execute(2026, instructions)
+function part_1(rooms)
+
+end
+
 part_2(rooms) = 0
 
 @enum Direction north east south west
@@ -10,8 +13,8 @@ const DIRECTION_OFFSETS = Dict(zip(instances(Direction), NEIGHBOR_OFFSETS))
 flip(direction::Direction) = Direction((Int(direction) + 2) % 4)
 
 function solve(input)
-    instructions = parserooms(input)
-    part_1(instructions), part_2(instructions)
+    rooms = parserooms(input)
+    part_1(rooms), part_2(rooms)
 end
 
 struct Room
