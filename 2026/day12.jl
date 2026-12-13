@@ -1,49 +1,50 @@
 using Test
 
-function part_1(rooms)
-
-end
-
-part_2(rooms) = 0
-
 @enum Direction north east south west
 const NEIGHBOR_OFFSETS = CartesianIndex.([(-1, 0), (0, 1), (1, 0), (0, -1)])
 const DIRECTION_OFFSETS = Dict(zip(instances(Direction), NEIGHBOR_OFFSETS))
+
+struct Room
+    name::Char
+    recursive::Matrix{Char}
+    mundane::Matrix{Char}
+    mundanepaths::Dict{Direction,Dict{Direction,Int}}
+end
 
 flip(direction::Direction) = Direction((Int(direction) + 2) % 4)
 
 function solve(input)
     rooms = parserooms(input)
-    part_1(rooms), part_2(rooms)
-end
-
-struct Room
-    name::Char
-    template::Matrix{Char}
-    paths::Dict{Direction,Dict{Direction,Int}}
+    memo = Dict()
+    grid = map(letter -> findrecursivepaths(letter, rooms, 8, memo), rooms['T'].recursive)
+    distances = findexitdistances(grid, [(CartesianIndex(row, 1), west) for row in axes(grid, 1)])
+    minimum(distance for ((_, direction), distance) in distances if direction == east)
 end
 
 parserooms(input) = Dict(room.name => room for room in map(parseroom, split(input, "\n\n\n")))
 
 function parseroom(input)
     roomline, templatelines, diagramlines = split(input, "\n\n")
-    template, grid = parsegrid.([templatelines, diagramlines])
-    name, paths = roomline[end-2], findpaths(grid)
-    Room(name, template, paths)
+    recursive, mundane = parsegrid.([templatelines, diagramlines])
+    name, mundanepaths = roomline[end-2], findmundanepaths(mundane)
+    Room(name, recursive, mundane, mundanepaths)
 end
 
 parsegrid(input) = stack(collect.(readlines(IOBuffer(input))); dims=1)
 
-function findpaths(grid)
+function findexits(grid)
     dimension = size(grid, 1)
     middle = dimension ÷ 2
     exitindices = CartesianIndex.([(1, middle + 1), (middle + 1, dimension), (dimension, middle + 1), (middle + 1, 1)])
-    exits = Dict(zip(instances(Direction), exitindices))
-
-    Dict(direction => findpaths(grid, exit, exits) for (direction, exit) in exits)
+    Dict(zip(instances(Direction), exitindices))
 end
 
-function findpaths(grid, start, exits)
+function findmundanepaths(grid)
+    exits = findexits(grid)
+    Dict(direction => findmundanepaths(grid, exit, exits) for (direction, exit) in exits)
+end
+
+function findmundanepaths(grid, start, exits)
     distances = Dict{CartesianIndex,Int}(start => 0)
     visited = Set{CartesianIndex}(findall(==('#'), grid))
 
@@ -51,8 +52,6 @@ function findpaths(grid, start, exits)
 
     while !isempty(queue)
         current = popfirst!(queue)
-        current ∈ visited && continue
-
         push!(visited, current)
 
         for neighbor in NEIGHBOR_OFFSETS .+ current
@@ -70,58 +69,61 @@ function findpaths(grid, start, exits)
     Dict(direction => distances[exit] for (direction, exit) in exits if exit != start && haskey(distances, exit))
 end
 
-function expand(letter, rooms, recursion)
+# Door-to-door distances of `letter`'s room after `recursion` expansions, in the same shape as
+# `mundanepaths`. An expanded room's doors are the doors of the middle room on each side.
+function findrecursivepaths(letter, rooms, recursion, memo)
     room = rooms[letter]
 
     if recursion == 0
-        return room.paths
+        return room.mundanepaths
     end
 
-    blocks = [expand(r, rooms, recursion - 1) for r in room.template]
-    expanded = reduce(vcat, [reduce(hcat, row) for row in eachrow(blocks)])
+    get!(memo, (letter, recursion)) do
+        grid = map(templateletter -> findrecursivepaths(templateletter, rooms, recursion - 1, memo), room.recursive)
+        exits = findexits(grid)
 
-    indices = collect(CartesianIndices(expanded))
+        Dict(entry => begin
+            distances = findexitdistances(grid, [(exits[entry], entry)])
+            Dict(direction => distances[(exits[direction], direction)]
+                 for direction in instances(Direction) if direction != entry && haskey(distances, (exits[direction], direction)))
+        end for entry in instances(Direction))
+    end
+end
 
-    leftmost = indices[:, begin]
-    rightmost = indices[:, end]
+# Shortest distances over (room index, side entered from) states in a grid of path summaries, from
+# any of `starts` to leaving the grid. Keyed by (room index left from, direction left in).
+function findexitdistances(grid, starts)
+    distances = Dict{Tuple{CartesianIndex,Direction},Int}(start => 0 for start in starts)
+    exitdistances = Dict{Tuple{CartesianIndex,Direction},Int}()
 
-    for l in leftmost
-        distances = Dict{Tuple{Direction,CartesianIndex},Int}()
-        visited = Set{Tuple{Direction,CartesianIndex}}()
+    queue = copy(starts)
 
-        queue = Vector{Tuple{Direction,CartesianIndex}}()
+    # no visited set: steps differ in cost, so a state can still improve after it was popped
+    while !isempty(queue)
+        current = popfirst!(queue)
+        current_index, current_direction = current
 
-        if !isempty(expanded[l][west])
-            push!(queue, (west, l))
-        end
-        start = (west, l)
-        distances[start] = 0
+        for (neighbor_direction, distance_to_neighbor) in grid[current_index][current_direction]
+            distance = distances[current] + distance_to_neighbor
+            neighbor_index = current_index + DIRECTION_OFFSETS[neighbor_direction]
 
-        while !isempty(queue)
-            current = pop!(queue)
-            current ∈ visited && continue
+            if !checkbounds(Bool, grid, neighbor_index)
+                exit = (current_index, neighbor_direction)
+                exitdistances[exit] = min(get(exitdistances, exit, typemax(Int)), distance)
+                continue
+            end
 
-            push!(visited, current)
-
-            direction, position = current
-
-            for (outbounddirection, outbounddistance) in expanded[position][direction]
-                neighborposition = position + DIRECTION_OFFSETS[outbounddirection]
-                neighbor = (outbounddirection, neighborposition)
-                neighbor ∈ visited && continue
-                checkbounds(Bool, indices, neighborposition) || continue
-
-                distance = distances[current] + outbounddistance
-                if distance < get(distances, neighbor, typemax(Int))
-                    distances[neighbor] = distance
-                    push!(queue, neighbor)
-                end
+            # one step from this room's door onto the facing door of the neighbor
+            neighbor = (neighbor_index, flip(neighbor_direction))
+            distance += 1
+            if distance < get(distances, neighbor, typemax(Int))
+                distances[neighbor] = distance
+                push!(queue, neighbor)
             end
         end
-
-        println("Distances for leftmost position $l:")
-        println(distances)
     end
+
+    exitdistances
 end
 
 const SAMPLE = """
@@ -186,16 +188,11 @@ const SAMPLE = """
     """
 
 function test()
-    part_1_sample, part_2_sample = solve(SAMPLE)
-    part_1, part_2 = solve(read("day12.txt", String))
+    part_1_sample = solve(SAMPLE)
+    part_1 = solve(read("day12.txt", String))
 
     @testset "part 1" begin
-        @test part_1_sample == 3545
-        @test part_1 == 8523187
-    end
-
-    @testset "part 2" begin
-        @test part_2_sample == 0
-        @test part_2 == 0
+        @test part_1_sample == 19472200
+        @test part_1 == 797942033276968
     end
 end
