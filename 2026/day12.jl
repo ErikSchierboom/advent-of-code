@@ -7,6 +7,8 @@ part_2(rooms) = 0
 const NEIGHBOR_OFFSETS = CartesianIndex.([(-1, 0), (0, 1), (1, 0), (0, -1)])
 const DIRECTION_OFFSETS = Dict(zip(instances(Direction), NEIGHBOR_OFFSETS))
 
+flip(direction::Direction) = Direction((Int(direction) + 2) % 4)
+
 function solve(input)
     instructions = parserooms(input)
     part_1(instructions), part_2(instructions)
@@ -62,40 +64,35 @@ function findpaths(grid, start, exits)
         end
     end
 
-    Dict(direction => distances[exit]
-         for (direction, exit) in exits
-         if exit != start && haskey(distances, exit))
+    Dict(direction => distances[exit] for (direction, exit) in exits if exit != start && haskey(distances, exit))
 end
 
-function expand(letter, rooms)
+function expand(letter, rooms, recursion)
     room = rooms[letter]
 
-
-
-
     if recursion == 0
-        return room.template
+        return room.paths
     end
 
     blocks = [expand(r, rooms, recursion - 1) for r in room.template]
-    reduce(vcat, [reduce(hcat, row) for row in eachrow(blocks)])
-end
+    expanded = reduce(vcat, [reduce(hcat, row) for row in eachrow(blocks)])
 
+    indices = collect(CartesianIndices(expanded))
 
+    leftmost = indices[:, begin]
+    rightmost = indices[:, end]
 
-function shortestpathtoworkshop(letter, rooms)
-    room = rooms[letter]
-    neighbor_offsets = CartesianIndex.([(-1, 0), (0, 1), (1, 0), (0, -1)])
-    indices = collect(CartesianIndices(rooms[letter].template))
+    for l in leftmost
+        distances = Dict{Tuple{Direction,CartesianIndex},Int}()
+        visited = Set{Tuple{Direction,CartesianIndex}}()
 
-    starts = collect(indices[:, begin])
-    ends = collect(indices[:, end])
+        queue = Vector{Tuple{Direction,CartesianIndex}}()
 
-    for start in starts
-        distances = Dict{CartesianIndex,Int}(start => 0)
-        visited = Set{CartesianIndex}()
-
-        queue = [start]
+        if !isempty(expanded[l][west])
+            push!(queue, (west, l))
+        end
+        start = (west, l)
+        distances[start] = 0
 
         while !isempty(queue)
             current = pop!(queue)
@@ -103,15 +100,15 @@ function shortestpathtoworkshop(letter, rooms)
 
             push!(visited, current)
 
-            for neighbor in neighbor_offsets .+ current
-                if !haskey(room.paths, neighbor)
-                    continue
-                end
-                neighbor ∈ visited && continue
-                checkbounds(Bool, grid, neighbor) || continue
+            direction, position = current
 
-                distance_to_neighbor = room.paths[neighbor]
-                distance = distances[current] + distance_to_neighbor
+            for (outbounddirection, outbounddistance) in expanded[position][direction]
+                neighborposition = position + DIRECTION_OFFSETS[outbounddirection]
+                neighbor = (outbounddirection, neighborposition)
+                neighbor ∈ visited && continue
+                checkbounds(Bool, indices, neighborposition) || continue
+
+                distance = distances[current] + outbounddistance
                 if distance < get(distances, neighbor, typemax(Int))
                     distances[neighbor] = distance
                     push!(queue, neighbor)
@@ -119,35 +116,9 @@ function shortestpathtoworkshop(letter, rooms)
             end
         end
 
+        println("Distances for leftmost position $l:")
+        println(distances)
     end
-end
-
-function shortestpathtoworkshop(letter, rooms, start)
-    neighbor_offsets = CartesianIndex.([(-1, 0), (0, 1), (1, 0), (0, -1)])
-    distances = Dict{CartesianIndex,Int}(start => 0)
-    visited = Set{CartesianIndex}(findall(==('#'), grid))
-
-    queue = [start]
-
-    while !isempty(queue)
-        current = pop!(queue)
-        current ∈ visited && continue
-
-        push!(visited, current)
-
-        for neighbor in neighbor_offsets .+ current
-            neighbor ∈ visited && continue
-            checkbounds(Bool, grid, neighbor) || continue
-
-            distance = distances[current] + 1
-            if distance < get(distances, neighbor, typemax(Int))
-                distances[neighbor] = distance
-                push!(queue, neighbor)
-            end
-        end
-    end
-
-    Dict(offset => distances[exit] for (exit, offset) in zip(exits, neighbor_offsets) if exit ∈ visited && exit != start)
 end
 
 const SAMPLE = """
