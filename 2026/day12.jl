@@ -25,22 +25,22 @@ parserooms(input) = Dict(room.name => room for room in map(parseroom, split(inpu
 function parseroom(input)
     roomline, templatelines, diagramlines = split(input, "\n\n")
     template, grid = parsegrid.([templatelines, diagramlines])
-    name, paths = roomline[end-2], findpaths(grid)
+    name, paths = roomline[end-2], findroutes(grid)
     Room(name, template, paths)
 end
 
 parsegrid(input) = stack(collect.(readlines(IOBuffer(input))); dims=1)
 
-function findpaths(grid)
+function findroutes(grid)
     dimension = size(grid, 1)
     middle = dimension ÷ 2
     exitindices = CartesianIndex.([(1, middle + 1), (middle + 1, dimension), (dimension, middle + 1), (middle + 1, 1)])
     exits = Dict(zip(instances(Direction), exitindices))
 
-    Dict(direction => findpaths(grid, exit, exits) for (direction, exit) in exits)
+    Dict(direction => findroutes(grid, exit, exits) for (direction, exit) in exits)
 end
 
-function findpaths(grid, start, exits)
+function findroutes(grid, start, exits)
     distances = Dict{CartesianIndex,Int}(start => 0)
     visited = Set{CartesianIndex}(findall(==('#'), grid))
 
