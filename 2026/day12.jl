@@ -1,13 +1,7 @@
-using DataStructures, Test
+using Test
 
-# Shortest path from the left side to the right side of the first room, expanded `recursion` times.
-function part_1(rooms, start, recursion=8)
-    template = rooms[start].template
-    blocks = [expand(r, rooms, recursion - 1) for r in template]
-    starts = [(west, CartesianIndex(row, 1)) for row in axes(blocks, 1)]
-    crossings(blocks, starts, (position, out) -> out == east)[east]
-end
-part_2(rooms, start) = 0
+part_1(rooms) = execute(2026, instructions)
+part_2(rooms) = 0
 
 @enum Direction north east south west
 const NEIGHBOR_OFFSETS = CartesianIndex.([(-1, 0), (0, 1), (1, 0), (0, -1)])
@@ -16,9 +10,8 @@ const DIRECTION_OFFSETS = Dict(zip(instances(Direction), NEIGHBOR_OFFSETS))
 flip(direction::Direction) = Direction((Int(direction) + 2) % 4)
 
 function solve(input)
-    rooms = parserooms(input)
-    start = match(r"Room \"(.)\"", input)[1][1]
-    part_1(rooms, start), part_2(rooms, start)
+    instructions = parserooms(input)
+    part_1(instructions), part_2(instructions)
 end
 
 struct Room
@@ -74,57 +67,58 @@ function findpaths(grid, start, exits)
     Dict(direction => distances[exit] for (direction, exit) in exits if exit != start && haskey(distances, exit))
 end
 
-# Exit-to-exit distances of `letter`'s room after `recursion` levels of expansion,
-# in the same shape as `Room.paths`: entry side => (exit side => distance).
-function expand(letter, rooms, recursion, memo=Dict{Tuple{Char,Int},Dict{Direction,Dict{Direction,Int}}}())
-    recursion == 0 && return rooms[letter].paths
+function expand(letter, rooms, recursion)
+    room = rooms[letter]
 
-    get!(memo, (letter, recursion)) do
-        blocks = [expand(r, rooms, recursion - 1, memo) for r in rooms[letter].template]
-        n = size(blocks, 1)
-        middle = n ÷ 2 + 1
-        gates = Dict(zip(instances(Direction), CartesianIndex.([(1, middle), (middle, n), (n, middle), (middle, 1)])))
-        Dict(entry => crossings(blocks, [(entry, gates[entry])], (position, out) -> out != entry && position == gates[out])
-             for entry in instances(Direction))
+    if recursion == 0
+        return room.paths
     end
-end
 
-# Dijkstra over (entry side, block) states. Returns, per side, the shortest distance from any
-# of `starts` to leaving the grid of blocks on that side, where `isexit(position, out)` says
-# whether leaving block `position` in direction `out` counts.
-function crossings(blocks, starts, isexit)
-    distances = Dict(start => 0 for start in starts)
-    queue = BinaryMinHeap([(0, start) for start in starts])
-    done = Set{Tuple{Direction,CartesianIndex{2}}}()
-    result = Dict{Direction,Int}()
+    blocks = [expand(r, rooms, recursion - 1) for r in room.template]
+    expanded = reduce(vcat, [reduce(hcat, row) for row in eachrow(blocks)])
 
-    while !isempty(queue)
-        distance, current = pop!(queue)
-        current ∈ done && continue
-        push!(done, current)
-        side, position = current
+    indices = collect(CartesianIndices(expanded))
 
-        for (out, cost) in blocks[position][side]
-            next = position + DIRECTION_OFFSETS[out]
+    leftmost = indices[:, begin]
+    rightmost = indices[:, end]
 
-            if !checkbounds(Bool, blocks, next)
-                if isexit(position, out)
-                    result[out] = min(get(result, out, typemax(Int)), distance + cost)
+    for l in leftmost
+        distances = Dict{Tuple{Direction,CartesianIndex},Int}()
+        visited = Set{Tuple{Direction,CartesianIndex}}()
+
+        queue = Vector{Tuple{Direction,CartesianIndex}}()
+
+        if !isempty(expanded[l][west])
+            push!(queue, (west, l))
+        end
+        start = (west, l)
+        distances[start] = 0
+
+        while !isempty(queue)
+            current = pop!(queue)
+            current ∈ visited && continue
+
+            push!(visited, current)
+
+            direction, position = current
+
+            for (outbounddirection, outbounddistance) in expanded[position][direction]
+                neighborposition = position + DIRECTION_OFFSETS[outbounddirection]
+                neighbor = (outbounddirection, neighborposition)
+                neighbor ∈ visited && continue
+                checkbounds(Bool, indices, neighborposition) || continue
+
+                distance = distances[current] + outbounddistance
+                if distance < get(distances, neighbor, typemax(Int))
+                    distances[neighbor] = distance
+                    push!(queue, neighbor)
                 end
-                continue
-            end
-
-            # step from this block's exit cell onto the neighbor's matching exit cell
-            neighbor = (flip(out), next)
-            newdistance = distance + cost + 1
-            if newdistance < get(distances, neighbor, typemax(Int))
-                distances[neighbor] = newdistance
-                push!(queue, (newdistance, neighbor))
             end
         end
-    end
 
-    result
+        println("Distances for leftmost position $l:")
+        println(distances)
+    end
 end
 
 const SAMPLE = """
@@ -193,7 +187,7 @@ function test()
     part_1, part_2 = solve(read("day12.txt", String))
 
     @testset "part 1" begin
-        @test part_1_sample == 19472200
+        @test part_1_sample == 3545
         @test part_1 == 8523187
     end
 
