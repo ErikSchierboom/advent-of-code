@@ -8,7 +8,6 @@ struct Room
     name::Char
     recursive::Matrix{Char}
     mundane::Matrix{Char}
-    mundanepaths::Dict{Direction,Dict{Direction,Int}}
 end
 
 flip(direction::Direction) = Direction((Int(direction) + 2) % 4)
@@ -26,8 +25,8 @@ parserooms(input) = Dict(room.name => room for room in map(parseroom, split(inpu
 function parseroom(input)
     roomline, templatelines, diagramlines = split(input, "\n\n")
     recursive, mundane = parsegrid.([templatelines, diagramlines])
-    name, mundanepaths = roomline[end-2], findmundanepaths(mundane)
-    Room(name, recursive, mundane, mundanepaths)
+    name = roomline[end-2]
+    Room(name, recursive, mundane)
 end
 
 parsegrid(input) = stack(collect.(readlines(IOBuffer(input))); dims=1)
@@ -75,7 +74,7 @@ function findrecursivepaths(letter, rooms, recursion, memo)
     room = rooms[letter]
 
     if recursion == 0
-        return room.mundanepaths
+        return findmundanepaths(room.mundane)
     end
 
     get!(memo, (letter, recursion)) do
